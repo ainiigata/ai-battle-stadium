@@ -1,0 +1,360 @@
+<!-- 電話伝言メモ / 通話中に項目を埋めるだけで整形済みの伝言メモを作成 / 入力→「メモを生成」→コピーor印刷。履歴は端末内(localStorage)に保存 -->
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>電話伝言メモ</title>
+<style>
+  :root {
+    --ink: #1a2b3c;
+    --sub: #5a6b7c;
+    --line: #d5dee6;
+    --accent: #1e6fb8;
+    --bg: #f4f7fa;
+    --warn: #b3541e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  header {
+    background: var(--ink);
+    color: #fff;
+    padding: 14px 20px;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 18px; }
+  header span { font-size: 12px; color: #b8c6d4; }
+  main {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  .panel {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .panel h2 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    border-left: 4px solid var(--accent);
+    padding-left: 8px;
+  }
+  label.field { display: block; margin-bottom: 10px; }
+  .field b {
+    display: block;
+    font-size: 12px;
+    color: var(--sub);
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  input[type="text"], input[type="time"], input[type="date"], textarea, select {
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font: inherit;
+    background: #fff;
+    color: inherit;
+  }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  textarea { resize: vertical; min-height: 64px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chips label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-size: 13px;
+    user-select: none;
+  }
+  .chips label:has(input:checked) {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .chips input { position: absolute; opacity: 0; pointer-events: none; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button {
+    font: inherit;
+    padding: 8px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:hover { filter: brightness(.95); }
+  #memoOut {
+    white-space: pre-wrap;
+    background: #fbfdff;
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    min-height: 180px;
+    font-size: 14px;
+  }
+  #copyNote { font-size: 12px; color: var(--accent); margin-left: 6px; visibility: hidden; }
+  .hist-item {
+    border-top: 1px solid var(--line);
+    padding: 8px 2px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .hist-item .meta { color: var(--sub); font-size: 12px; }
+  .hist-item button { padding: 3px 10px; font-size: 12px; }
+  .muted { color: var(--sub); font-size: 12px; }
+  footer { text-align: center; color: var(--sub); font-size: 12px; padding: 16px; }
+  @media print {
+    header, #formPanel, #histPanel, .btns, footer { display: none !important; }
+    main { display: block; padding: 0; }
+    .panel { border: none; }
+    #memoOut { border: none; font-size: 16px; }
+    body { background: #fff; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>電話伝言メモ</h1>
+  <span>通話しながら入力 → 生成 → コピー/印刷。データは端末内のみ保存</span>
+</header>
+<main>
+  <section class="panel" id="formPanel">
+    <h2>受電内容</h2>
+    <div class="row2">
+      <label class="field"><b>受電日</b><input type="date" id="fDate"></label>
+      <label class="field"><b>時刻</b><input type="time" id="fTime"></label>
+    </div>
+    <div class="row2">
+      <label class="field"><b>宛先(誰あて)</b><input type="text" id="fTo" placeholder="例: 佐藤係長"></label>
+      <label class="field"><b>受電者(自分)</b><input type="text" id="fBy" placeholder="例: 山田"></label>
+    </div>
+    <div class="row2">
+      <label class="field"><b>相手のお名前</b><input type="text" id="fName" placeholder="例: 新潟商事 田中様"></label>
+      <label class="field"><b>連絡先電話番号</b><input type="text" id="fTel" placeholder="例: 025-XXX-XXXX"></label>
+    </div>
+    <b style="display:block;font-size:12px;color:var(--sub);margin-bottom:4px;">対応区分(複数可)</b>
+    <div class="chips" id="fKinds">
+      <label><input type="checkbox" value="折り返し電話がほしい">折り返し希望</label>
+      <label><input type="checkbox" value="また電話します">再度電話あり</label>
+      <label><input type="checkbox" value="電話があったことを伝えてほしい">伝言のみ</label>
+      <label><input type="checkbox" value="至急の対応が必要">至急</label>
+      <label><input type="checkbox" value="来庁予定あり">来庁予定</label>
+    </div>
+    <label class="field"><b>希望時間帯(折り返し等)</b><input type="text" id="fWhen" placeholder="例: 本日15時まで / 明日午前中"></label>
+    <label class="field"><b>用件</b><textarea id="fBody" placeholder="例: 補助金申請書類の記載方法について確認したい"></textarea></label>
+    <div class="btns">
+      <button class="primary" id="btnGen">メモを生成</button>
+      <button id="btnClear">入力をクリア</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>伝言メモ(プレビュー)</h2>
+    <div id="memoOut">左のフォームに入力して「メモを生成」を押してください。</div>
+    <div class="btns">
+      <button class="primary" id="btnCopy">コピー<span id="copyNote">✓ コピーしました</span></button>
+      <button id="btnPrint">印刷</button>
+      <button id="btnSave">履歴に保存</button>
+    </div>
+    <p class="muted">印刷ではメモ部分だけが出力されます。付箋代わりにどうぞ。</p>
+  </section>
+
+  <section class="panel" id="histPanel" style="grid-column: 1 / -1;">
+    <h2>履歴(この端末のみ・最新50件)</h2>
+    <div id="histList"><p class="muted">まだ履歴はありません。</p></div>
+    <div class="btns">
+      <button id="btnHistClear">履歴をすべて削除</button>
+    </div>
+  </section>
+</main>
+<footer>完全オフライン動作・外部送信なし。保存先はこのブラウザの localStorage のみ。</footer>
+<script>
+(function () {
+  "use strict";
+  var LS_KEY = "phoneMemo.history.v1";
+  var $ = function (id) { return document.getElementById(id); };
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+  function setNow() {
+    var d = new Date();
+    $("fDate").value = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    $("fTime").value = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+
+  function jpDate(iso) {
+    if (!iso) return "";
+    var p = iso.split("-");
+    if (p.length !== 3) return iso;
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    var w = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
+    return Number(p[1]) + "月" + Number(p[2]) + "日(" + w + ")";
+  }
+
+  function buildMemo() {
+    var kinds = [];
+    var boxes = $("fKinds").querySelectorAll("input:checked");
+    for (var i = 0; i < boxes.length; i++) kinds.push(boxes[i].value);
+
+    var lines = [];
+    lines.push("【電話伝言メモ】" + (kinds.indexOf("至急の対応が必要") >= 0 ? " ★至急★" : ""));
+    lines.push(($("fTo").value ? $("fTo").value + " あて" : "(宛先未記入)"));
+    lines.push("");
+    lines.push("受電日時: " + jpDate($("fDate").value) + " " + $("fTime").value);
+    lines.push("お相手  : " + ($("fName").value || "(名乗りなし)"));
+    if ($("fTel").value) lines.push("連絡先  : " + $("fTel").value);
+    if (kinds.length) lines.push("対応    : " + kinds.join(" / "));
+    if ($("fWhen").value) lines.push("希望時間: " + $("fWhen").value);
+    if ($("fBody").value) {
+      lines.push("");
+      lines.push("用件:");
+      lines.push($("fBody").value);
+    }
+    lines.push("");
+    lines.push("受電者: " + ($("fBy").value || "(未記入)"));
+    return lines.join("\n");
+  }
+
+  function loadHist() {
+    try {
+      return JSON.parse(localStorage.getItem(LS_KEY)) || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveHist(list) {
+    localStorage.setItem(LS_KEY, JSON.stringify(list.slice(0, 50)));
+  }
+
+  function renderHist() {
+    var list = loadHist();
+    var box = $("histList");
+    if (!list.length) {
+      box.innerHTML = '<p class="muted">まだ履歴はありません。</p>';
+      return;
+    }
+    box.innerHTML = "";
+    list.forEach(function (item, idx) {
+      var row = document.createElement("div");
+      row.className = "hist-item";
+
+      var info = document.createElement("div");
+      var title = document.createElement("div");
+      title.textContent = (item.to ? item.to + " あて" : "宛先なし") + " — " + (item.name || "名乗りなし");
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = item.stamp + (item.body ? " / " + item.body.slice(0, 30) : "");
+      info.appendChild(title);
+      info.appendChild(meta);
+
+      var ops = document.createElement("div");
+      var bShow = document.createElement("button");
+      bShow.textContent = "表示";
+      bShow.addEventListener("click", function () {
+        $("memoOut").textContent = item.memo;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      var bDel = document.createElement("button");
+      bDel.textContent = "削除";
+      bDel.addEventListener("click", function () {
+        var cur = loadHist();
+        cur.splice(idx, 1);
+        saveHist(cur);
+        renderHist();
+      });
+      ops.appendChild(bShow);
+      ops.appendChild(document.createTextNode(" "));
+      ops.appendChild(bDel);
+
+      row.appendChild(info);
+      row.appendChild(ops);
+      box.appendChild(row);
+    });
+  }
+
+  $("btnGen").addEventListener("click", function () {
+    $("memoOut").textContent = buildMemo();
+  });
+
+  $("btnClear").addEventListener("click", function () {
+    ["fTo", "fName", "fTel", "fWhen", "fBody"].forEach(function (id) { $(id).value = ""; });
+    var boxes = $("fKinds").querySelectorAll("input");
+    for (var i = 0; i < boxes.length; i++) boxes[i].checked = false;
+    setNow();
+  });
+
+  $("btnCopy").addEventListener("click", function () {
+    var text = $("memoOut").textContent;
+    function done() {
+      var n = $("copyNote");
+      n.style.visibility = "visible";
+      setTimeout(function () { n.style.visibility = "hidden"; }, 1500);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done);
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      done();
+    }
+  });
+
+  $("btnPrint").addEventListener("click", function () { window.print(); });
+
+  $("btnSave").addEventListener("click", function () {
+    var memo = buildMemo();
+    $("memoOut").textContent = memo;
+    var list = loadHist();
+    list.unshift({
+      stamp: jpDate($("fDate").value) + " " + $("fTime").value,
+      to: $("fTo").value,
+      name: $("fName").value,
+      body: $("fBody").value,
+      memo: memo
+    });
+    saveHist(list);
+    renderHist();
+  });
+
+  $("btnHistClear").addEventListener("click", function () {
+    if (confirm("履歴をすべて削除します。よろしいですか?")) {
+      localStorage.removeItem(LS_KEY);
+      renderHist();
+    }
+  });
+
+  setNow();
+  renderHist();
+})();
+</script>
+</body>
+</html>

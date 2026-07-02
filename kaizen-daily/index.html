@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>カイゼン・デイリー — ツールカタログ</title>
+<style>
+  :root {
+    --ink: #1a2b3c;
+    --sub: #5a6b7c;
+    --line: #dde5ec;
+    --accent: #1e6fb8;
+    --bg: #f4f7fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+  }
+  header {
+    background: var(--ink);
+    color: #fff;
+    padding: 28px 24px 22px;
+  }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: .04em; }
+  header p { margin: 6px 0 0; font-size: 13px; color: #b8c6d4; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+  .empty {
+    border: 2px dashed var(--line);
+    border-radius: 10px;
+    padding: 36px 20px;
+    text-align: center;
+    color: var(--sub);
+    background: #fff;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .card {
+    display: block;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color .15s, transform .15s;
+  }
+  .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .card .date { font-size: 12px; color: var(--sub); }
+  .card h2 { margin: 4px 0 6px; font-size: 16px; color: var(--accent); }
+  .card p { margin: 0; font-size: 13px; color: var(--sub); }
+  footer { text-align: center; font-size: 12px; color: var(--sub); padding: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>カイゼン・デイリー</h1>
+  <p>毎晩1つ、市役所業務改善ツールを自動生成 — すべて完全オフライン動作・外部送信ゼロ</p>
+</header>
+<main>
+  <div class="grid">
+    <!-- TOOLS:INSERT -->
+    <a class="card" href="tools/2026-07-02-phone-memo.html">
+      <div class="date">2026-07-02</div>
+      <h2>電話伝言メモ</h2>
+      <p>通話中に埋めるだけで整形済み伝言メモを生成。コピー・印刷・履歴保存対応</p>
+    </a>
+  </div>
+  <div class="empty" id="empty">
+    まだツールがありません。今夜21時すぎに最初のツールがここに並びます。
+  </div>
+</main>
+<footer>各ツールは単一HTMLファイルです。ファイルごと職場PCへコピーして使えます。</footer>
+<script>
+  // カードが1枚でもあれば空状態メッセージを隠す
+  if (document.querySelector(".card")) {
+    document.getElementById("empty").style.display = "none";
+  }
+</script>
+</body>
+</html>
